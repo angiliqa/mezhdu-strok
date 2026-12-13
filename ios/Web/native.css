@@ -1,0 +1,10 @@
+.native-library {
+  color: var(--wine);
+  background: transparent;
+  border: 1px solid var(--line);
+  padding: 5px 12px;
+  min-height: 44px;
+  border-radius: 9px;
+  font: 500 12px var(--sans);
+}
+.masthead-inner:has(.native-library) .mast-date { display: none; }
