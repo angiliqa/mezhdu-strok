@@ -1,5 +1,5 @@
 const prefix = 'mezhdu-strok-' + new URL(self.registration.scope).pathname + '-';
-const cacheName = prefix + 'edition-3';
+const cacheName = prefix + 'edition-4';
 const files = [
   './', './index.html', './fonts.css', './styles.css', './books.css', './diary.css',
   './app.js', './model.js', './books.js', './diary.js', './icons.js', './manifest.webmanifest',
@@ -29,9 +29,13 @@ self.addEventListener('activate', event => {
 });
 
 self.addEventListener('fetch', event => {
-  if (event.request.method !== 'GET' || !shell.has(event.request.url)) return;
+  if (event.request.method !== 'GET') return;
+  const url = new URL(event.request.url);
+  // Safari can include the active section when refreshing an offline page.
+  url.hash = '';
+  if (!shell.has(url.href)) return;
   event.respondWith((async () => {
     const cache = await caches.open(cacheName);
-    return await cache.match(event.request.url) || fetch(event.request);
+    return await cache.match(url.href) || fetch(event.request);
   })());
 });
