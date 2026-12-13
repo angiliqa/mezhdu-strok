@@ -84,12 +84,45 @@ export function change(mutator) {
   mutator(state);
   validate(state);
   if (read() !== before) throw new Error('Полка изменилась в другой вкладке. Повтори действие.');
+  const serialized = JSON.stringify(state);
+  if (serialized === before) return state;
   try {
-    globalThis.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    globalThis.localStorage.setItem(STORAGE_KEY, serialized);
   } catch {
     throw new Error('Не удалось сохранить изменения. Проверь свободное место и доступ к хранилищу сайта.');
   }
   return state;
+}
+
+function bookKey({title, author}) {
+  const normalize = value => value.normalize('NFKC').toLowerCase().replace(/ё/g, 'е')
+    .replace(/[‐‑–—]/g, '-').replace(/\s+/g, ' ').trim();
+  return JSON.stringify([normalize(title), normalize(author)]);
+}
+
+export function importPlannedBooks(raw) {
+  let source;
+  try {
+    source = JSON.parse(raw);
+    validate(source);
+  } catch {
+    throw new Error('Выбери JSON-файл библиотеки «Между строк» версии 1.');
+  }
+  let added = 0;
+  const state = change(current => {
+    const ids = new Set(current.books.map(book => book.id));
+    const titles = new Set(current.books.map(bookKey));
+    for (const book of source.books) {
+      const key = bookKey(book);
+      if (book.finished || ids.has(book.id) || titles.has(key)) continue;
+      const {id, title, author, cover} = book;
+      current.books.push({id, title, author, cover, plan: '', finished: null});
+      ids.add(id);
+      titles.add(key);
+      added++;
+    }
+  });
+  return {state, added, skipped: source.books.length - added};
 }
 
 export function activeDays(state) {

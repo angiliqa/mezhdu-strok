@@ -1,5 +1,5 @@
 const prefix = 'mezhdu-strok-' + new URL(self.registration.scope).pathname + '-';
-const cacheName = prefix + 'edition-1';
+const cacheName = prefix + 'edition-2';
 const files = [
   './', './index.html', './fonts.css', './styles.css', './books.css', './diary.css',
   './app.js', './model.js', './books.js', './diary.js', './icons.js', './manifest.webmanifest',

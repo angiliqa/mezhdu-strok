@@ -1,4 +1,4 @@
-import {activeDays, change, load, parseDay, plural, shiftDay, STORAGE_KEY, streak, today} from './model.js';
+import {activeDays, change, importPlannedBooks, load, parseDay, plural, shiftDay, STORAGE_KEY, streak, today} from './model.js';
 import {openBookForm, renderBookList} from './books.js';
 import {renderDiary, selectToday} from './diary.js';
 import {icon} from './icons.js';
@@ -53,6 +53,40 @@ function newBook() {
   openBookForm(null, handlers, currentPlan, page() === 'finished');
 }
 addBook.addEventListener('click', newBook);
+
+// Keep the picker attached when iOS brings the app back from Files and refreshes the shelf.
+const bookFile = document.createElement('input');
+bookFile.type = 'file';
+bookFile.accept = '.json,application/json';
+bookFile.hidden = true;
+document.body.append(bookFile);
+bookFile.addEventListener('change', async () => {
+  const file = bookFile.files[0];
+  if (!file) return;
+  bookFile.value = '';
+  if (file.size > 8 * 1024 * 1024) {
+    notify('Выбери файл размером до 8 МБ.');
+    return;
+  }
+  let raw;
+  try {
+    raw = await file.text();
+  } catch {
+    notify('Не удалось прочитать файл. Сохрани его на устройстве и попробуй ещё раз.');
+    return;
+  }
+  try {
+    const result = importPlannedBooks(raw);
+    state = result.state;
+    if (result.added) filter = 'all';
+    render();
+    view.querySelector('.import-books')?.focus({preventScroll:true});
+    const action = plural(result.added, ['Добавлена', 'Добавлены', 'Добавлено']);
+    notify(action+' '+countBooks(result.added)+'. Пропущено '+result.skipped+'.');
+  } catch (error) {
+    notify(error.message);
+  }
+});
 
 function miniature() {
   return '<div class="mini-shelf" aria-hidden="true"><span class="spine a"></span><span class="spine b"></span><span class="spine c"></span><span class="spine d"></span><i>✦</i></div>';
@@ -121,7 +155,9 @@ function renderPlans() {
   const section = document.createElement('section');
   section.className = 'plan-section';
   section.innerHTML = '<div class="section-head"><div class="section-title"><h2>Планы на чтение</h2><span class="count-pill">'+books.length+
-    '</span></div></div><div class="filters" role="group" aria-label="Срок чтения"></div><div class="book-content"></div>';
+    '</span></div><button type="button" class="import-books">Добавить книги из файла</button></div>'+
+    '<div class="filters" role="group" aria-label="Срок чтения"></div><div class="book-content"></div>';
+  section.querySelector('.import-books').addEventListener('click', () => bookFile.click());
   const controls = section.querySelector('.filters');
   for (const [value, label, name] of [['all','Все книги','layers'],['month','Этот месяц','calendar'],['year','Этот год','bookmark']]) {
     const button = document.createElement('button');
