@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+import UIKit
 
 final class ReaderUITests: XCTestCase {
     func testLibraryDiaryAndReadShelf() throws {
@@ -11,7 +12,7 @@ final class ReaderUITests: XCTestCase {
 
         let book = app.webViews.buttons["Открыть книгу «Белые ночи»"].firstMatch
         XCTAssertTrue(book.waitForExistence(timeout: 25), app.debugDescription)
-        capture("01-shelf")
+        capturePaintedShelf()
 
         let mark = app.webViews.buttons["Отметить чтение"].firstMatch
         XCTAssertTrue(mark.exists)
@@ -42,8 +43,42 @@ final class ReaderUITests: XCTestCase {
         app.buttons["Готово"].firstMatch.tap()
     }
 
-    private func capture(_ name: String) {
-        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    private func capturePaintedShelf() {
+        // WebKit can expose its accessibility tree before the first frame reaches the display.
+        let deadline = Date().addingTimeInterval(20)
+        repeat {
+            let frame = XCUIScreen.main.screenshot()
+            if let image = frame.image.cgImage, hasBookPanel(image) {
+                capture("01-shelf", frame: frame)
+                return
+            }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.35))
+        } while Date() < deadline
+        XCTFail("На экране симулятора не появилась иллюстрированная панель чтения.")
+    }
+
+    private func hasBookPanel(_ image: CGImage) -> Bool {
+        let side = 40
+        var rgba = [UInt8](repeating: 0, count: side * side * 4)
+        return rgba.withUnsafeMutableBytes { bytes in
+            guard let canvas = CGContext(data: bytes.baseAddress, width: side, height: side,
+                                         bitsPerComponent: 8, bytesPerRow: side * 4,
+                                         space: CGColorSpaceCreateDeviceRGB(),
+                                         bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+            else { return false }
+            canvas.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+            let colors = bytes.bindMemory(to: UInt8.self)
+            var painted = 0
+            for i in stride(from: 0, to: colors.count, by: 4) {
+                let red = Int(colors[i]), green = Int(colors[i + 1])
+                if red > green + 25 && green < 125 { painted += 1 }
+            }
+            return painted >= side * side / 20
+        }
+    }
+
+    private func capture(_ name: String, frame: XCUIScreenshot = XCUIScreen.main.screenshot()) {
+        let attachment = XCTAttachment(screenshot: frame)
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
