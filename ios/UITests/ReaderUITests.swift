@@ -12,10 +12,16 @@ final class ReaderUITests: XCTestCase {
 
         let book = app.webViews.buttons["Открыть книгу «Белые ночи»"].firstMatch
         XCTAssertTrue(book.waitForExistence(timeout: 25), app.debugDescription)
+        let journal = app.webViews.links["Дневник"].firstMatch
+        journal.tap()
+        let shelf = app.webViews.links["Моя полка"].firstMatch
+        XCTAssertTrue(shelf.waitForExistence(timeout: 10))
+        shelf.tap()
+        let mark = app.webViews.buttons["Отметить чтение"].firstMatch
+        let tappable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: mark)
+        XCTAssertEqual(XCTWaiter.wait(for: [tappable], timeout: 10), .completed)
         capturePaintedShelf()
 
-        let mark = app.webViews.buttons["Отметить чтение"].firstMatch
-        XCTAssertTrue(mark.exists)
         mark.tap()
         XCTAssertTrue(app.webViews.buttons["Открыть дневник"].firstMatch.waitForExistence(timeout: 10))
 
@@ -23,7 +29,6 @@ final class ReaderUITests: XCTestCase {
         app.terminate()
         app.launchEnvironment.removeValue(forKey: "READER_UI_FIXTURE")
         app.launch()
-        let journal = app.webViews.links["Дневник"].firstMatch
         XCTAssertTrue(journal.waitForExistence(timeout: 25))
         journal.tap()
         XCTAssertTrue(app.webViews.buttons["Снять отметку"].firstMatch.waitForExistence(timeout: 10))
