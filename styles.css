@@ -88,6 +88,23 @@ h1 { font: 400 clamp(40px, 4vw, 55px)/1.16 var(--serif); letter-spacing: -.052em
 .filter { display: flex; align-items: center; gap: 7px; border-radius: 100px; border: 1px solid #dfd6cc; background: none; font-size: 12px; font-weight: 500; color: #675e5f; padding: 7px 14px; min-height: 36px; }
 .filter[aria-pressed=true] { border-color: #d9c6cc; background: #eee2e5; color: #64384b; }
 .filter svg { width: 14px; height: 14px; }
+#spheres-back { display: inline-flex; gap: 7px; align-items: center; min-height: 44px; margin: -8px 0 6px; color: var(--wine); text-decoration: none; font-size: 13px; font-weight: 500; }
+#spheres-back svg { width: 16px; height: 16px; transform: rotate(180deg); vertical-align: middle; }
+#spheres-back:hover { text-decoration: underline; }
+#spheres-back:not([hidden]) + .page-head { flex-wrap: wrap; }
+.sphere-list { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,225px),1fr)); gap: 13px; margin: 0; padding: 0; list-style: none; }
+.sphere-list li { min-width: 0; --spine: #8d5b68; }
+.sphere-list li:nth-child(4n+2) { --spine: #6a7963; }
+.sphere-list li:nth-child(4n+3) { --spine: #a77a48; }
+.sphere-list li:nth-child(4n) { --spine: #687889; }
+.sphere-card { display: grid; grid-template-columns: minmax(0,1fr) auto; align-content: space-between; gap: 12px 9px; height: 100%; min-height: 116px; padding: 19px 18px; border: 1px solid var(--line); border-inline-start: 4px solid var(--spine); border-radius: 6px 12px 12px 6px; background: var(--paper); color: var(--ink); text-decoration: none; }
+.sphere-card:hover { border-color: var(--spine); }
+.sphere-label { grid-column: 1 / -1; font: 400 22px/1.18 var(--serif); letter-spacing: -.035em; overflow-wrap: anywhere; }
+.sphere-count { color: var(--muted); font-size: 13px; }
+.sphere-card svg { align-self: center; color: var(--spine); }
+.sphere-note { padding: 22px; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; }
+.sphere-books + .sphere-books { margin-top: 30px; }
+.sphere-rows { margin-top: 12px; color: var(--muted); }
 .empty { display: flex; align-items: center; gap: 30px; padding: 26px 34px; min-height: 157px; border-radius: 14px; border: 1px solid var(--line); background: #fffdf8; }
 .empty-copy { flex: 1; min-width: 0; }
 .empty h3 { font: 400 25px/1.23 var(--serif); letter-spacing: -.04em; }
@@ -132,7 +149,7 @@ h1 { font: 400 clamp(40px, 4vw, 55px)/1.16 var(--serif); letter-spacing: -.052em
   .mast-date { font-size:11px; }
   .mast-date svg { display:block; width:13px; }
   .main-wrap { padding-top:23px; padding-bottom:calc(96px + env(safe-area-inset-bottom)); }
-  .tabs { position:fixed; z-index:5; bottom:0; left:0; right:0; display:grid; grid-template-columns:repeat(3,1fr); border-top:1px solid #ddd2c7; background:#fcfaf5f7; -webkit-backdrop-filter:blur(16px); backdrop-filter:blur(16px); padding:5px max(12px,env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)); }
+  .tabs { position:fixed; z-index:5; bottom:0; left:0; right:0; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); border-top:1px solid #ddd2c7; background:#fcfaf5f7; -webkit-backdrop-filter:blur(16px); backdrop-filter:blur(16px); padding:5px max(12px,env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)); }
   .tabs a { flex-direction:column; gap:3px; padding:4px 5px; border-radius:8px; min-height:49px; font-size:10px; }
   .tabs a[aria-current=page] { background:transparent; color:var(--wine); font-weight:700; }
   .tabs a[aria-current=page] span:first-child { background:#eee2e5; }
@@ -169,6 +186,11 @@ h1 { font: 400 clamp(40px, 4vw, 55px)/1.16 var(--serif); letter-spacing: -.052em
   .toast { bottom:calc(77px + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 520px) {
+  .sphere-list { grid-template-columns: 1fr; gap: 8px; }
+  .sphere-card { grid-template-columns: minmax(0,1fr) auto; align-content: center; gap: 3px 12px; min-height: 72px; padding: 11px 15px; }
+  .sphere-label { grid-column: 1; font-size: 20px; }
+  .sphere-card svg { grid-column: 2; grid-row: 1 / 3; }
+  #spheres-back:not([hidden]) + .page-head { gap: 12px 18px; }
   .empty { display:grid; grid-template-columns:70px minmax(0,1fr); gap:0 16px; }
   .mini-shelf { width:90px; height:85px; transform:scale(.8); transform-origin:0 50%; grid-row:1 / 3; }
   .empty-action { width:max-content; margin-top:6px; padding:2px 0; min-height:38px; border:0; }

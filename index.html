@@ -24,6 +24,7 @@
       <a class="wordmark" href="#shelf" aria-label="Между строк — моя полка"><img src="./assets/icon.svg" alt="" width="39" height="39">Между строк</a>
       <nav class="tabs" aria-label="Разделы приложения">
         <a href="#shelf" data-page="shelf"><span data-icon="shelf"></span><span>Моя полка</span></a>
+        <a href="#spheres" data-page="spheres"><span data-icon="layers"></span><span>Сферы</span></a>
         <a href="#diary" data-page="diary"><span data-icon="calendar"></span><span>Дневник</span></a>
         <a href="#finished" data-page="finished"><span data-icon="finished"></span><span>Прочитано</span></a>
       </nav>
@@ -31,7 +32,8 @@
     </div>
   </header>
   <main id="main" class="main-wrap" tabindex="-1">
-    <div class="page-head"><h1 id="page-title">Моя полка</h1><button type="button" class="action-primary" id="add-book"><span data-icon="plus"></span>Добавить книгу</button></div>
+    <a id="spheres-back" href="#spheres" hidden><span data-icon="arrow"></span>Все сферы</a>
+    <div class="page-head"><h1 id="page-title" tabindex="-1">Моя полка</h1><button type="button" class="action-primary" id="add-book"><span data-icon="plus"></span>Добавить книгу</button></div>
     <div id="view"></div>
     <noscript>Для открытия книжной полки включи JavaScript в настройках Safari.</noscript>
   </main>

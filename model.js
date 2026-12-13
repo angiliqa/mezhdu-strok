@@ -1,5 +1,16 @@
 export const STORAGE_KEY = 'mezhdu-strok.v1';
+export const SPHERES = [
+  {id: 'expression', label: 'Женственность и самовыражение'},
+  {id: 'psychology', label: 'Психология'},
+  {id: 'creativity', label: 'Креативность и идеи для съёмок'},
+  {id: 'storytelling', label: 'Сценарии и сторителлинг'},
+  {id: 'communication', label: 'Общение и влияние'},
+  {id: 'business', label: 'Бизнес и личный бренд'},
+  {id: 'strategy', label: 'Стратегия и теория игр'},
+  {id: 'spirituality', label: 'Духовные практики'}
+];
 
+const sphereIds = new Set(SPHERES.map(sphere => sphere.id));
 const dayPattern = /^\d{4}-\d{2}-\d{2}$/;
 const monthPattern = /^\d{4}-(0[1-9]|1[0-2])$/;
 const damaged = 'Сохранённые данные не удалось прочитать. Они остались на устройстве.';
@@ -49,6 +60,9 @@ function validate(state) {
     }
     if (book.plan !== '' && !/^\d{4}$/.test(book.plan) && !monthPattern.test(book.plan)) throw new Error(damaged);
     if (book.finished !== null) parseDay(book.finished);
+    if (book.spheres !== undefined && (!Array.isArray(book.spheres)
+        || book.spheres.some(id => !sphereIds.has(id))
+        || new Set(book.spheres).size !== book.spheres.length)) throw new Error(damaged);
     ids.add(book.id);
   }
   for (const key of state.days) parseDay(key);
@@ -109,20 +123,39 @@ export function importPlannedBooks(raw) {
     throw new Error('Выбери JSON-файл библиотеки «Между строк» версии 1.');
   }
   let added = 0;
+  let updated = 0;
   const state = change(current => {
-    const ids = new Set(current.books.map(book => book.id));
-    const titles = new Set(current.books.map(bookKey));
+    const byId = new Map(current.books.map(book => [book.id, book]));
+    const byTitle = new Map();
+    for (const book of current.books) {
+      const key = bookKey(book);
+      // Multiple manually entered copies cannot be distinguished by title alone.
+      byTitle.set(key, byTitle.has(key) ? null : book);
+    }
     for (const book of source.books) {
       const key = bookKey(book);
-      if (book.finished || ids.has(book.id) || titles.has(key)) continue;
-      const {id, title, author, cover} = book;
-      current.books.push({id, title, author, cover, plan: '', finished: null});
-      ids.add(id);
-      titles.add(key);
+      const identified = byId.get(book.id);
+      if (identified || byTitle.has(key)) {
+        // A renamed book keeps its ID. Conflicting matches must not change another copy.
+        if (identified && byTitle.has(key) && bookKey(identified) !== key) continue;
+        const existing = identified ?? byTitle.get(key);
+        if (existing && existing.spheres === undefined && book.spheres?.length) {
+          existing.spheres = book.spheres;
+          updated++;
+        }
+        continue;
+      }
+      if (book.finished) continue;
+      const {id, title, author, cover, spheres} = book;
+      const newBook = {id, title, author, cover, plan: '', finished: null};
+      if (spheres !== undefined) newBook.spheres = spheres;
+      current.books.push(newBook);
+      byId.set(id, newBook);
+      byTitle.set(key, newBook);
       added++;
     }
   });
-  return {state, added, skipped: source.books.length - added};
+  return {state, added, updated, skipped: source.books.length - added - updated};
 }
 
 export function activeDays(state) {

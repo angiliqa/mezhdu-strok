@@ -1,11 +1,13 @@
-import {activeDays, change, importPlannedBooks, load, parseDay, plural, shiftDay, STORAGE_KEY, streak, today} from './model.js';
+import {activeDays, change, importPlannedBooks, load, parseDay, plural, shiftDay, SPHERES, STORAGE_KEY, streak, today} from './model.js';
 import {openBookForm, renderBookList} from './books.js';
 import {renderDiary, selectToday} from './diary.js';
 import {icon} from './icons.js';
 
 const view = document.querySelector('#view');
 const addBook = document.querySelector('#add-book');
-const pageTitles = {shelf:'Моя полка', diary:'Дневник чтения', finished:'Прочитано'};
+const pageTitles = {shelf:'Моя полка', spheres:'Сферы', diary:'Дневник чтения', finished:'Прочитано'};
+const unassigned = {id:'uncategorized', label:'Без сферы'};
+const sphereLinks = [...SPHERES, unassigned];
 const weekdays = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
 const fmt = (date, options) => parseDay(date).toLocaleDateString('ru-RU', options);
 const links = [...document.querySelectorAll('[data-page]')];
@@ -17,10 +19,25 @@ let toastTimer;
 let readError = '';
 
 for (const slot of document.querySelectorAll('[data-icon]')) slot.innerHTML = icon(slot.dataset.icon);
+document.querySelector('.skip').addEventListener('click', event => {
+  event.preventDefault();
+  document.getElementById('main').focus();
+});
 
 function page() {
   const name = location.hash.slice(1);
+  if (name.startsWith('spheres/')) return 'spheres';
   return Object.hasOwn(pageTitles, name) ? name : 'shelf';
+}
+
+function selectedSphere() {
+  return sphereLinks.find(sphere => location.hash === '#spheres/' + sphere.id);
+}
+
+function booksInSphere(sphere) {
+  return state.books.filter(book => sphere === unassigned
+    ? !book.spheres?.length
+    : book.spheres?.includes(sphere.id));
 }
 
 function notify(message) {
@@ -50,7 +67,8 @@ function newBook() {
   const now = today();
   const currentPlan = page() === 'shelf' && filter !== 'all'
     ? now.slice(0, filter === 'month' ? 7 : 4) : '';
-  openBookForm(null, handlers, currentPlan, page() === 'finished');
+  const sphere = selectedSphere();
+  openBookForm(null, handlers, currentPlan, page() === 'finished', sphere && sphere !== unassigned ? [sphere.id] : []);
 }
 addBook.addEventListener('click', newBook);
 
@@ -82,7 +100,8 @@ bookFile.addEventListener('change', async () => {
     render();
     view.querySelector('.import-books')?.focus({preventScroll:true});
     const action = plural(result.added, ['Добавлена', 'Добавлены', 'Добавлено']);
-    notify(action+' '+countBooks(result.added)+'. Пропущено '+result.skipped+'.');
+    const updated = result.updated ? ' Сферы обновлены у '+result.updated+' '+plural(result.updated,['книги','книг','книг'])+'.' : '';
+    notify(action+' '+countBooks(result.added)+'.'+updated+' Пропущено '+result.skipped+'.');
   } catch (error) {
     notify(error.message);
   }
@@ -184,11 +203,63 @@ function renderPlans() {
   return section;
 }
 
+function renderSpheres() {
+  const list = document.createElement('ul');
+  list.className = 'sphere-list';
+  list.setAttribute('aria-label', 'Сферы чтения');
+  for (const sphere of sphereLinks) {
+    const total = booksInSphere(sphere).length;
+    if (sphere === unassigned && !total) continue;
+    const item = document.createElement('li');
+    const link = document.createElement('a');
+    link.className = 'sphere-card';
+    link.href = '#spheres/' + sphere.id;
+    link.innerHTML = '<span class="sphere-label"></span><span class="sphere-count"></span>' + icon('arrow',17);
+    link.querySelector('.sphere-label').textContent = sphere.label;
+    link.querySelector('.sphere-count').textContent = countBooks(total);
+    item.append(link);
+    list.append(item);
+  }
+  view.append(list);
+}
+
+function renderSphere(sphere) {
+  const books = booksInSphere(sphere);
+  if (!books.length) {
+    const note = document.createElement('p');
+    note.className = 'sphere-note';
+    note.textContent = sphere === unassigned
+      ? 'Все книги распределены по сферам.'
+      : 'Здесь пока нет книг. Добавь новую или выбери эту сферу в карточке книги на полке.';
+    view.append(note);
+    return;
+  }
+
+  const planned = books.filter(book => !book.finished);
+  const finished = books.filter(book => book.finished).sort((a,b) => b.finished.localeCompare(a.finished));
+  for (const [label, rows, emptyText] of [
+    ['Хочу прочитать', planned, 'Пока нет книг в планах.'],
+    ['Прочитано', finished, 'Пока нет прочитанных книг.']
+  ]) {
+    const section = document.createElement('section');
+    section.className = 'sphere-books';
+    section.innerHTML = '<div class="section-title"><h2></h2><span class="count-pill"></span></div><div class="sphere-rows"></div>';
+    section.querySelector('h2').textContent = label;
+    section.querySelector('.count-pill').textContent = rows.length;
+    const content = section.querySelector('.sphere-rows');
+    if (rows.length) renderBookList(content, rows, handlers);
+    else content.textContent = emptyText;
+    view.append(section);
+  }
+}
+
 function render() {
   const current = page();
   const now = today();
   renderedDay = now;
-  const title = pageTitles[current];
+  const sphere = selectedSphere();
+  const title = sphere ? sphere.label : pageTitles[current];
+  document.getElementById('spheres-back').hidden = !sphere;
   document.getElementById('page-title').textContent = title;
   document.title = title+' · Между строк';
   document.getElementById('current-date').textContent = fmt(now,{day:'numeric',month:'long',year:'numeric'}).replace(/\s*г\.$/,'');
@@ -207,6 +278,10 @@ function render() {
     return;
   }
   if (current === 'shelf') view.append(overview(),renderPlans());
+  if (current === 'spheres') {
+    if (sphere) renderSphere(sphere);
+    else renderSpheres();
+  }
   if (current === 'diary') renderDiary(view,state,handlers);
   if (current === 'finished') {
     const books = state.books.filter(book => book.finished).sort((a,b) => b.finished.localeCompare(a.finished));
@@ -221,7 +296,11 @@ function refresh() {
   render();
 }
 
-window.addEventListener('hashchange', () => { render(); window.scrollTo(0,0); });
+window.addEventListener('hashchange', () => {
+  render();
+  if (page() === 'spheres') document.getElementById('page-title').focus({preventScroll:true});
+  window.scrollTo(0,0);
+});
 window.addEventListener('storage', event => { if (!event.key || event.key === STORAGE_KEY) refresh(); });
 window.addEventListener('pageshow', refresh);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });

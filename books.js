@@ -1,4 +1,4 @@
-import { parseDay, today, uid } from "./model.js";
+import { parseDay, SPHERES, today, uid } from "./model.js";
 
 const colours = ["Бордовый", "Шалфейный", "Охра", "Синий", "Сливовый", "Терракотовый"];
 const paths = {
@@ -162,6 +162,35 @@ function radio(name, value, checked) {
   return control;
 }
 
+function sphereControl(initial) {
+  const field = node("details", "bk-sphere-picker");
+  const summary = node("summary");
+  const valueLabel = node("span", "bk-sphere-value");
+  summary.append(node("span", "bk-label", "Сферы"), valueLabel);
+  const options = node("div", "bk-sphere-options");
+  options.setAttribute("role", "group");
+  options.setAttribute("aria-label", "Сферы книги");
+  for (const {id, label} of SPHERES) {
+    const option = node("label");
+    const check = node("input");
+    check.type = "checkbox";
+    check.value = id;
+    check.checked = initial.includes(id);
+    option.append(check, node("span", "", label));
+    options.append(option);
+  }
+  const value = () => Array.from(options.querySelectorAll("input:checked"), input => input.value);
+  function updateSummary() {
+    const checked = options.querySelectorAll("input:checked");
+    if (checked.length > 1) valueLabel.textContent = "Выбрано " + checked.length;
+    else valueLabel.textContent = checked.length ? checked[0].parentElement.textContent : "Выбрать";
+  }
+  options.addEventListener("change", updateSummary);
+  updateSummary();
+  field.append(summary, options);
+  return {field, value};
+}
+
 function planControl(originalPlan) {
   const thisMonth = today().slice(0, 7);
   const thisYear = thisMonth.slice(0, 4);
@@ -259,7 +288,7 @@ function completionControl(initial, onUpdate) {
   return {field:block, value: () => check.checked ? date.value : null};
 }
 
-export function openBookForm(bookOrNull, handlers, defaultPlan = "", defaultFinished = false) {
+export function openBookForm(bookOrNull, handlers, defaultPlan = "", defaultFinished = false, defaultSpheres = []) {
   const book = bookOrNull;
   const {dialog, section, show, showError} = dialogFor(book ? "Изменить книгу" : "Добавить книгу");
   const form = node("form", "bk-form");
@@ -270,6 +299,8 @@ export function openBookForm(bookOrNull, handlers, defaultPlan = "", defaultFini
   author.input.placeholder = "Имя автора";
   title.input.addEventListener("input", () => title.input.setCustomValidity(""));
   const plan = planControl(book?.plan ?? defaultPlan);
+  const initialSpheres = book?.spheres ?? defaultSpheres;
+  const spheres = sphereControl(initialSpheres);
   const finish = completionControl(book ? book.finished : (defaultFinished ? today() : null), checked => {
     plan.field.hidden = checked;
     plan.field.disabled = checked;
@@ -277,7 +308,7 @@ export function openBookForm(bookOrNull, handlers, defaultPlan = "", defaultFini
   const colour = colourControl(book?.cover ?? 0);
   const save = button(book ? "Сохранить" : "Добавить на полку", "bk-main-action");
   save.type = "submit";
-  form.append(title.label, author.label, finish.field, plan.field, colour.field, save);
+  form.append(title.label, author.label, spheres.field, finish.field, plan.field, colour.field, save);
   form.addEventListener("submit", event => {
     event.preventDefault();
     const name = title.input.value.trim();
@@ -289,13 +320,18 @@ export function openBookForm(bookOrNull, handlers, defaultPlan = "", defaultFini
     const finished = finish.value();
     const planned = finished ? (book?.plan ?? "") : plan.value();
     const fields = {title:name, author:author.input.value.trim(), plan:planned, cover:colour.value(), finished};
+    const selected = spheres.value();
     const ok = handlers.onChange(state => {
       if (!book) {
+        if (selected.length) fields.spheres = selected;
         state.books.unshift({id:uid(), ...fields});
         return;
       }
       const current = state.books.find(row => row.id === book.id);
       if (!current) throw new Error("Книга не найдена на полке.");
+      if (selected.length !== initialSpheres.length || selected.some(id => !initialSpheres.includes(id))) {
+        current.spheres = selected;
+      }
       for (const [key, value] of Object.entries(fields)) {
         if (value !== book[key]) current[key] = value;
       }
@@ -315,6 +351,15 @@ export function openBookDetails(book, handlers) {
   if (book.author) copy.append(node("p", "bk-detail-author", book.author));
   copy.append(node("p", "bk-detail-plan", book.finished ? finishedLabel(book.finished) : planLabel(book.plan)));
   top.append(cover(book), copy);
+  const sphereLinks = node("nav", "bk-sphere-links");
+  sphereLinks.setAttribute("aria-label", "Сферы книги");
+  for (const {id, label} of SPHERES) {
+    if (!book.spheres?.includes(id)) continue;
+    const link = node("a", "", label);
+    link.href = "#spheres/" + id;
+    link.addEventListener("click", () => dialog.close());
+    sphereLinks.append(link);
+  }
   const actions = node("div", "bk-detail-actions");
   const change = button(book.finished ? "Вернуть в планы" : "Прочитала", "bk-main-action", () => {
     if (updateStatus(book, book.finished ? null : today(), handlers)) dialog.close();
@@ -342,6 +387,8 @@ export function openBookDetails(book, handlers) {
     cancel.focus();
   });
   actions.append(change, edit, remove);
-  section.append(top, actions);
+  section.append(top);
+  if (sphereLinks.childElementCount) section.append(sphereLinks);
+  section.append(actions);
   show();
 }
