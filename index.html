@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#faf7f1">
+  <meta name="description" content="Личная книжная полка, планы на чтение и дневник.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Между строк">
+  <title>Между строк — моя полка</title>
+  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./fonts.css">
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./books.css">
+  <link rel="stylesheet" href="./diary.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">К содержанию</a>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <a class="wordmark" href="#shelf" aria-label="Между строк — моя полка"><img src="./assets/icon.svg" alt="" width="39" height="39">Между строк</a>
+      <nav class="tabs" aria-label="Разделы приложения">
+        <a href="#shelf" data-page="shelf"><span data-icon="shelf"></span><span>Моя полка</span></a>
+        <a href="#diary" data-page="diary"><span data-icon="calendar"></span><span>Дневник</span></a>
+        <a href="#finished" data-page="finished"><span data-icon="finished"></span><span>Прочитано</span></a>
+      </nav>
+      <span class="mast-date"><span data-icon="calendar"></span><span id="current-date"></span></span>
+    </div>
+  </header>
+  <main id="main" class="main-wrap" tabindex="-1">
+    <div class="page-head"><h1 id="page-title">Моя полка</h1><button type="button" class="action-primary" id="add-book"><span data-icon="plus"></span>Добавить книгу</button></div>
+    <div id="view"></div>
+    <noscript>Для открытия книжной полки включи JavaScript в настройках Safari.</noscript>
+  </main>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
