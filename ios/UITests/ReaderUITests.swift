@@ -12,6 +12,7 @@ final class ReaderUITests: XCTestCase {
 
         let book = app.webViews.buttons["Открыть книгу «Белые ночи»"].firstMatch
         XCTAssertTrue(book.waitForExistence(timeout: 25), app.debugDescription)
+        waitForPaintedShelf()
         let journal = app.webViews.links["Дневник"].firstMatch
         journal.tap()
         let shelf = app.webViews.links["Моя полка"].firstMatch
@@ -20,7 +21,7 @@ final class ReaderUITests: XCTestCase {
         let mark = app.webViews.buttons["Отметить чтение"].firstMatch
         let tappable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: mark)
         XCTAssertEqual(XCTWaiter.wait(for: [tappable], timeout: 10), .completed)
-        capturePaintedShelf()
+        waitForPaintedShelf(saveScreenshot: true)
 
         mark.tap()
         XCTAssertTrue(app.webViews.buttons["Открыть дневник"].firstMatch.waitForExistence(timeout: 10))
@@ -29,6 +30,7 @@ final class ReaderUITests: XCTestCase {
         app.terminate()
         app.launchEnvironment.removeValue(forKey: "READER_UI_FIXTURE")
         app.launch()
+        waitForPaintedShelf()
         XCTAssertTrue(journal.waitForExistence(timeout: 25))
         journal.tap()
         XCTAssertTrue(app.webViews.buttons["Снять отметку"].firstMatch.waitForExistence(timeout: 10))
@@ -48,13 +50,13 @@ final class ReaderUITests: XCTestCase {
         app.buttons["Готово"].firstMatch.tap()
     }
 
-    private func capturePaintedShelf() {
+    private func waitForPaintedShelf(saveScreenshot: Bool = false) {
         // WebKit can expose its accessibility tree before the first frame reaches the display.
         let deadline = Date().addingTimeInterval(20)
         repeat {
             let frame = XCUIScreen.main.screenshot()
             if let image = frame.image.cgImage, hasBookPanel(image) {
-                capture("01-shelf", frame: frame)
+                if saveScreenshot { capture("01-shelf", frame: frame) }
                 return
             }
             RunLoop.current.run(until: Date().addingTimeInterval(0.35))
@@ -82,8 +84,8 @@ final class ReaderUITests: XCTestCase {
         }
     }
 
-    private func capture(_ name: String, frame: XCUIScreenshot = XCUIScreen.main.screenshot()) {
-        let attachment = XCTAttachment(screenshot: frame)
+    private func capture(_ name: String, frame: XCUIScreenshot? = nil) {
+        let attachment = XCTAttachment(screenshot: frame ?? XCUIScreen.main.screenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
