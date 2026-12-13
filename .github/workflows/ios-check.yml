@@ -1,0 +1,88 @@
+name: Проверка iPhone
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - ios/app-store
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios-check.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Проверить Xcode и собрать архив iOS
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 ios/tools/build-reader.py --check
+          xcodebuild -version
+          sdk="$(xcrun --sdk iphoneos --show-sdk-version)"
+          test "${sdk%%.*}" -ge 26
+          xcodebuild -project ios/MezhduStrok.xcodeproj -scheme MezhduStrok \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Reader.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO archive
+          app="$RUNNER_TEMP/Reader.xcarchive/Products/Applications/MezhduStrok.app"
+          test -x "$app/MezhduStrok"
+          for item in Assets.car Reader.html ReaderPrivacy.html PrivacyInfo.xcprivacy LICENSE-inter.txt LICENSE-ptserif.txt; do
+            test -s "$app/$item"
+          done
+          plutil -lint "$app/Info.plist" "$app/PrivacyInfo.xcprivacy"
+          ditto -c -k --keepParent "$RUNNER_TEMP/Reader.xcarchive" "$RUNNER_TEMP/Reader-unsigned.xcarchive.zip"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Reader-unsigned-xcarchive
+          path: ${{ runner.temp }}/Reader-unsigned.xcarchive.zip
+          retention-days: 7
+
+      - name: Выбрать и запустить большой симулятор iPhone
+        shell: bash
+        run: |
+          set -euo pipefail
+          sim="$(python3 ios/ci/select-simulator.py)"
+          printf 'READER_SIM=%s\n' "$sim" >> "$GITHUB_ENV"
+          xcrun simctl boot "$sim" || xcrun simctl bootstatus "$sim" -b
+          xcrun simctl bootstatus "$sim" -b
+          xcrun simctl status_bar "$sim" override --time '9:41' --batteryState charged --batteryLevel 100
+
+      - name: Проверить чтение и получить снимки приложения
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -project ios/MezhduStrok.xcodeproj -scheme MezhduStrok \
+            -configuration Debug -destination "id=$READER_SIM" \
+            -parallel-testing-enabled NO -testLanguage ru -testRegion RU \
+            -resultBundlePath "$RUNNER_TEMP/Reader.xcresult" test
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/Reader.xcresult" \
+            --output-path "$RUNNER_TEMP/attachments"
+          python3 ios/ci/export-screenshots.py "$RUNNER_TEMP/attachments" "$RUNNER_TEMP/store-screenshots"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: App-Store-screenshots-ru
+          path: ${{ runner.temp }}/store-screenshots
+          if-no-files-found: error
+          retention-days: 7
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: Reader-test-diagnostics
+          path: ${{ runner.temp }}/Reader.xcresult
+          if-no-files-found: ignore
+          retention-days: 3
